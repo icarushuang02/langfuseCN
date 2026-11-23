@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Langfuse 翻译设置</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 16px; max-width: 720px; }
+    label { display: block; margin: 8px 0; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 4px 6px; }
+    .hint { color: #64748b; font-size: 12px; margin: 2px 0 12px; }
+    button { margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Langfuse 翻译设置</h1>
+  <label>
+    <input type="checkbox" id="enabled" /> 启用翻译
+  </label>
+  <label>
+    <input type="checkbox" id="fabShown" /> 在页面上显示悬浮窗
+  </label>
+  <label>
+    <input type="checkbox" id="debug" /> 控制台调试日志
+  </label>
+  <label>
+    额外启用的域名（逗号分隔）
+    <input type="text" id="hosts" placeholder="例如 192.168.101.16:3000" />
+  </label>
+  <p class="hint">
+    扩展会自动识别 Langfuse 页面（根据页面标题/资源）。识别不到时在此填写域名（含端口），
+    或在该页面点击浏览器工具栏中的扩展图标，会自动加入此列表。修改后刷新页面生效。
+  </p>
+  <h2>词典管理</h2>
+  <div>
+    <button id="exportBtn">导出词典</button>
+    <button id="importBtn">导入词典</button>
+    <button id="clearBtn">清除导入的词典</button>
+    <input type="file" id="fileInput" accept="application/json" style="display:none" />
+  </div>
+  <p class="hint">导出内容为内置词典 + 已导入词典的合并结果；导入的条目优先于内置词典。</p>
+  <script src="../translations/zh.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

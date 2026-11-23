@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Langfuse 中文翻译",
+  "version": "0.2.0",
+  "description": "为 Langfuse 界面提供中文翻译，页面悬浮按钮一键切换中/英文",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Langfuse 翻译：显示/隐藏悬浮窗",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "options_page": "src/options.html",
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["translations/zh.js", "src/i18n.js", "src/fab.js", "src/content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
