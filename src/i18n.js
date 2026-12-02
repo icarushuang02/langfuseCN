@@ -52,8 +52,10 @@
 
   function lookup(s) {
     const n = norm(s)
-    // 全小写文本（如环境名 default、标签值）多为用户数据，只做大小写敏感匹配
-    return state.dictExact[s] || state.dictNorm[n] || (/[A-Z]/.test(n) ? state.dictLower[n.toLowerCase()] : null)
+    if (state.dictExact[s]) return state.dictExact[s]
+    const hit = state.dictNorm[n] || (/[A-Z]/.test(n) ? state.dictLower[n.toLowerCase()] : null)
+    // 译文必须带来变化，否则视作未命中（词典里有“中文→中文”的兜底词条时避免空转）
+    return hit && hit !== n ? hit : null
   }
 
   function i18n_translateText(text) {
