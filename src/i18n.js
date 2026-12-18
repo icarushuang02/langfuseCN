@@ -9,7 +9,7 @@
     ".cm-editor", ".json-view", ".io-message-content", "[data-media-tag]"
   ].join(", ")
 
-  const state = { debug: false, dictExact: {}, dictNorm: {}, dictLower: {}, rulesCompiled: [] }
+  const state = { debug: false, dictExact: {}, dictNorm: {}, dictLower: {}, rulesCompiled: [], contextRules: [] }
   // 记录已替换的文本节点 / 属性，关闭翻译时据此还原
   const textOrig = new Map() // Text -> { orig, translated }
   const attrOrig = new Map() // Element -> { [attr]: { orig, translated } }
@@ -38,7 +38,7 @@
     const compiled = []
     for (const r of rules) {
       try {
-        compiled.push({ re: new RegExp(r.pattern, r.flags || ""), replace: r.replace })
+        compiled.push({ re: new RegExp(r.pattern, r.flags || ""), replace: r.replace, relookup: !!r.relookup })
       } catch (e) {
         try { console.warn("langfuse-zh: invalid regex skipped", r) } catch {}
       }
@@ -47,7 +47,46 @@
     state.dictNorm = dictNorm
     state.dictLower = dictLower
     state.rulesCompiled = compiled
-    log("dict loaded", { exactCount: Object.keys(exact).length, regexCount: compiled.length })
+    // 上下文覆盖：同一个英文词在不同位置含义不同，靠「关联控件的当前值」区分
+    state.contextRules = ((base && base.context) || []).map(r => ({
+      text: norm(r.text),
+      values: new Set((r.values || []).map(norm)),
+      to: r.to
+    }))
+    log("dict loaded", { exactCount: Object.keys(exact).length, regexCount: compiled.length, contextCount: state.contextRules.length })
+  }
+
+  // 取 <label for=...> 关联控件（或 label 所在字段块里的下拉框）当前显示的值
+  function labelControlValue(label) {
+    const forId = label.getAttribute("for")
+    let ctl = forId ? document.getElementById(forId) : null
+    if (!ctl) {
+      let box = label
+      for (let i = 0; i < 5 && box; i++) {
+        box = box.parentElement
+        if (box && box.querySelector('[role="combobox"],button[aria-haspopup]')) break
+      }
+      ctl = box ? box.querySelector('[role="combobox"],button[aria-haspopup]') : null
+    }
+    if (!ctl) return null
+    const raw = ctl.getAttribute("title") || ctl.textContent || ""
+    const v = norm(raw)
+    return v || null
+  }
+
+  // 文本节点若是某个 <label> 的直接内容，按关联控件的值做上下文覆盖
+  function contextTranslate(node, trimmed) {
+    if (!state.contextRules.length) return null
+    const label = node.parentElement && node.parentElement.closest
+      ? node.parentElement.closest("label")
+      : null
+    if (!label || norm(label.textContent) !== trimmed) return null
+    const value = labelControlValue(label)
+    if (!value) return null
+    for (const r of state.contextRules) {
+      if (r.text === trimmed && r.values.has(value)) return r.to
+    }
+    return null
   }
 
   function lookup(s) {
@@ -56,6 +95,17 @@
     const hit = state.dictNorm[n] || (/[A-Z]/.test(n) ? state.dictLower[n.toLowerCase()] : null)
     // 译文必须带来变化，否则视作未命中（词典里有“中文→中文”的兜底词条时避免空转）
     return hit && hit !== n ? hit : null
+  }
+
+  // 正则替换完成后，把结果里仍是纯英文的片段再查一次精确词典（只查精确词条，不递归跑正则，避免死循环）。
+  // 用于「Dec 3, 2026: Count 1.861K」这类日期 + 指标名的拼接文案：日期由正则汉化，指标名靠这里补翻。
+  // 只匹配纯字母片段（不吞数字），避免把「Count 1.861K」当成一个整词
+  const ASCII_RUN = /[A-Za-z]+(?:[ \-][A-Za-z]+)*/g
+  function relookup(out) {
+    return out.replace(ASCII_RUN, seg => {
+      const hit = lookup(seg)
+      return hit || seg
+    })
   }
 
   function i18n_translateText(text) {
@@ -72,7 +122,10 @@
     // 保留原文首尾空白，避免与相邻节点粘连
     if (hit) return text.replace(trimmed, () => hit)
     let out = text
-    for (const { re, replace } of state.rulesCompiled) out = out.replace(re, replace)
+    for (const { re, replace, relookup: relookupFlag } of state.rulesCompiled) {
+      const next = out.replace(re, replace)
+      if (next !== out) out = relookupFlag ? relookup(next) : next
+    }
     return out !== text ? out : null
   }
 
@@ -84,7 +137,10 @@
     if (shouldSkip(node.parentElement)) return 0
     const rec = textOrig.get(node)
     if (rec && rec.translated === node.nodeValue) return 0
-    const translated = i18n_translateText(node.nodeValue)
+    // 上下文覆盖优先于普通词典
+    const trimmed = (node.nodeValue || "").trim()
+    const ctx = contextTranslate(node, trimmed)
+    const translated = ctx || i18n_translateText(node.nodeValue)
     if (!translated || translated === node.nodeValue) return 0
     textOrig.set(node, { orig: node.nodeValue, translated })
     node.nodeValue = translated

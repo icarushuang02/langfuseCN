@@ -25,6 +25,9 @@
     .sep { height: 1px; margin: 4px 0; background: #e2e8f0; }
     .toast { position: fixed; z-index: 2147483647; left: 50%; bottom: 32px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px;
       background: rgba(15,23,42,.92); color: #fff; font: 13px system-ui, sans-serif; pointer-events: none; }
+    .banner { position: fixed; z-index: 2147483647; left: 50%; bottom: 80px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 8px; background: #b45309; color: #fff; font: 13px system-ui, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+    .banner-btn { padding: 4px 10px; border: none; border-radius: 6px; background: #fff; color: #7c2d12; font: inherit; cursor: pointer; }
   `
 
   let host, root, wrap, btn, switchEl, toastTimer
@@ -149,11 +152,27 @@
     toastTimer = setTimeout(() => t.remove(), 2200)
   }
 
+  // 常驻提示条：扩展被重新加载后，旧页面的脚本已失效，需要用户手动刷新
+  function i18n_fabBanner(msg, actionLabel, onAction) {
+    if (!root) build()
+    if (!host.isConnected) document.documentElement.append(host)
+    let bar = root.querySelector(".banner")
+    if (!bar) { bar = el("div", "banner"); root.append(bar) }
+    bar.textContent = ""
+    bar.append(el("span", "", msg))
+    if (actionLabel) {
+      const b = el("button", "banner-btn", actionLabel)
+      b.addEventListener("click", () => onAction && onAction())
+      bar.append(b)
+    }
+  }
+
   globalThis.LangfuseZhFab = {
     show: i18n_fabShow,
     hide: i18n_fabHide,
     setEnabled: i18n_fabSetEnabled,
     toast: i18n_fabToast,
+    banner: i18n_fabBanner,
     isShown: () => !!(host && host.isConnected)
   }
 })()
